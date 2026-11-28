@@ -1,0 +1,347 @@
+// PNG generator for 28 November 2026 world news summary
+// Outputs a valid PNG to stdout (pipe to entry.png)
+// Image: 800x600, RGB, with labeled visual summary of key events
+
+const W = 640, H = 480;
+const BG = 0x0d1117;        // dark slate background
+const ACCENT = 0x58a6ff;    // blue accent
+const WARN = 0xf85149;      // red for conflict
+const OK = 0x3fb950;        // green for elections/positive
+const GOLD = 0xd29922;      // gold for economy
+const MUTED = 0x8b949e;     // muted text
+const WHITE = 0xffffff;
+const PANEL = 0x161b22;     // panel background
+
+// Simple 5x7 font bitmap for ASCII 32-126
+const FONT5x7 = [
+  0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000, // 32 space
+  0x1f80,0x1f80,0x1f80,0x0000,0x1f80,0x1f80,0x1f80, // 33 !
+  0x66c0,0x66c0,0x66c0,0x0000,0x0000,0x0000,0x0000, // 34 "
+  0x6cc0,0x6cc0,0xfec0,0x6cc0,0xfec0,0x6cc0,0x6cc0, // 35 #
+  0x38c0,0x7ec0,0x7ec0,0x38c0,0x7ec0,0x7ec0,0x38c0, // 36 $
+  0xc600,0xc600,0xcc00,0x7800,0x3600,0x6300,0x0c60, // 37 %
+  0x38c0,0x6cc0,0x6cc0,0x3cc0,0x76c0,0x66c0,0x3de0, // 38 &
+  0x1f80,0x1f80,0x0f00,0x0000,0x0000,0x0000,0x0000, // 39 '
+  0x0f00,0x1ec0,0x3c60,0x3c60,0x3c60,0x1ec0,0x0f00, // 40 (
+  0x3c60,0x1ec0,0x0f00,0x0f00,0x0f00,0x1ec0,0x3c60, // 41 )
+  0x0000,0x1ec0,0x3f00,0x1ec0,0x3f00,0x1ec0,0x0000, // 42 *
+  0x0000,0x0f00,0x0f00,0x3f00,0x0f00,0x0f00,0x0000, // 43 +
+  0x0000,0x0000,0x0000,0x0000,0x1ec0,0x1ec0,0x0f00, // 44 ,
+  0x0000,0x0000,0x0000,0x3f00,0x0000,0x0000,0x0000, // 45 -
+  0x0000,0x0000,0x0000,0x0000,0x0000,0x1ec0,0x1ec0, // 46 .
+  0x0600,0x0c00,0x1800,0x3000,0x6000,0xc000,0x8000, // 47 /
+  0x3f00,0x6300,0x6300,0x6300,0x6300,0x6300,0x3f00, // 48 0
+  0x1f00,0x3f00,0x1f00,0x1f00,0x1f00,0x1f00,0x3f00, // 49 1
+  0x3f00,0x6300,0x0300,0x0f00,0x3c00,0x6000,0x7f00, // 50 2
+  0x3f00,0x6300,0x0300,0x1f00,0x0300,0x6300,0x3f00, // 51 3
+  0x0700,0x0f00,0x1f00,0x3f00,0x0300,0x0300,0x0300, // 52 4
+  0x7f00,0x6000,0x7c00,0x0300,0x0300,0x6300,0x3c00, // 53 5
+  0x1f00,0x3000,0x6000,0x7c00,0x6300,0x6300,0x3c00, // 54 6
+  0x7f00,0x6300,0x0300,0x0600,0x0c00,0x1800,0x1800, // 55 7
+  0x3f00,0x6300,0x6300,0x3f00,0x6300,0x6300,0x3f00, // 56 8
+  0x3f00,0x6300,0x6300,0x3f00,0x0300,0x0600,0x3c00, // 57 9
+  0x0000,0x1800,0x1800,0x0000,0x1800,0x1800,0x0000, // 58 :
+  0x0000,0x1800,0x1800,0x0000,0x1800,0x1800,0x0c00, // 59 ;
+  0x0600,0x0c00,0x1800,0x3000,0x1800,0x0c00,0x0600, // 60 <
+  0x0000,0x0000,0x3f00,0x0000,0x3f00,0x0000,0x0000, // 61 =
+  0x3000,0x1800,0x0c00,0x0600,0x0c00,0x1800,0x3000, // 62 >
+  0x3f00,0x6300,0x0300,0x0f00,0x0c00,0x0000,0x0c00, // 63 ?
+  0x3f00,0x6300,0x6f00,0x6f00,0x6300,0x6300,0x3f00, // 64 @
+  0x1f00,0x3f00,0x6300,0x6300,0x7f00,0x6300,0x6300, // 65 A
+  0x7e00,0x6300,0x6300,0x7e00,0x6300,0x6300,0x7e00, // 66 B
+  0x1f00,0x3f00,0x6000,0x6000,0x6000,0x3f00,0x1f00, // 67 C
+  0x7c00,0x6600,0x6300,0x6300,0x6300,0x6600,0x7c00, // 68 D
+  0x7f00,0x6000,0x6000,0x7c00,0x6000,0x6000,0x7f00, // 69 E
+  0x7f00,0x6000,0x6000,0x7c00,0x6000,0x6000,0x6000, // 70 F
+  0x1f00,0x3f00,0x6000,0x6700,0x6300,0x3f00,0x1f00, // 71 G
+  0x6300,0x6300,0x6300,0x7f00,0x6300,0x6300,0x6300, // 72 H
+  0x3f00,0x1800,0x1800,0x1800,0x1800,0x1800,0x3f00, // 73 I
+  0x0700,0x0300,0x0300,0x0300,0x0300,0x6300,0x3e00, // 74 J
+  0x6300,0x6600,0x6c00,0x7800,0x6c00,0x6600,0x6300, // 75 K
+  0x6000,0x6000,0x6000,0x6000,0x6000,0x6000,0x7f00, // 76 L
+  0x6300,0x7700,0x7f00,0x7f00,0x6b00,0x6300,0x6300, // 77 M
+  0x6300,0x6300,0x7300,0x7b00,0x6f00,0x6700,0x6300, // 78 N
+  0x1f00,0x3f00,0x6300,0x6300,0x6300,0x3f00,0x1f00, // 79 O
+  0x7e00,0x6300,0x6300,0x7e00,0x6000,0x6000,0x6000, // 80 P
+  0x1f00,0x3f00,0x6300,0x6300,0x6b00,0x3f00,0x1f00, // 81 Q
+  0x7e00,0x6300,0x6300,0x7e00,0x6c00,0x6600,0x6300, // 82 R
+  0x3f00,0x6300,0x6000,0x3e00,0x0300,0x6300,0x3c00, // 83 S
+  0x7f00,0x1800,0x1800,0x1800,0x1800,0x1800,0x1800, // 84 T
+  0x6300,0x6300,0x6300,0x6300,0x6300,0x6300,0x3e00, // 85 U
+  0x6300,0x6300,0x6300,0x6300,0x6300,0x3600,0x1c00, // 86 V
+  0x6300,0x6300,0x6300,0x6b00,0x7f00,0x7f00,0x3600, // 87 W
+  0x6300,0x6300,0x3600,0x1c00,0x3600,0x6300,0x6300, // 88 X
+  0x6300,0x6300,0x3600,0x1c00,0x1c00,0x1c00,0x1c00, // 89 Y
+  0x7f00,0x0300,0x0600,0x0c00,0x1800,0x3000,0x7f00, // 90 Z
+  0x3f00,0x3000,0x3000,0x3000,0x3000,0x3000,0x3f00, // 91 [
+  0x8000,0xc000,0x6000,0x3000,0x1800,0x0c00,0x0600, // 92 \
+  0x3f00,0x0c00,0x0c00,0x0c00,0x0c00,0x0c00,0x3f00, // 93 ]
+  0x1800,0x3c00,0x6600,0x0000,0x0000,0x0000,0x0000, // 94 ^
+  0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x7f00, // 95 _
+  0x1800,0x0c00,0x0600,0x0000,0x0000,0x0000,0x0000, // 96 `
+  0x0000,0x0000,0x3e00,0x0300,0x3f00,0x6300,0x3e00, // 97 a
+  0x6000,0x6000,0x7c00,0x6600,0x6600,0x6600,0x7c00, // 98 b
+  0x0000,0x0000,0x3e00,0x6000,0x6000,0x6600,0x3c00, // 99 c
+  0x0300,0x0300,0x3f00,0x6300,0x6300,0x6300,0x3f00, // 100 d
+  0x0000,0x0000,0x3e00,0x6300,0x7f00,0x6000,0x3e00, // 101 e
+  0x1c00,0x3000,0x3000,0x7c00,0x3000,0x3000,0x3000, // 102 f
+  0x0000,0x0000,0x3e00,0x6300,0x6300,0x3f00,0x0300, // 103 g
+  0x6000,0x6000,0x7c00,0x6600,0x6600,0x6600,0x6600, // 104 h
+  0x1800,0x0000,0x3800,0x1800,0x1800,0x1800,0x3c00, // 105 i
+  0x0600,0x0000,0x1e00,0x0600,0x0600,0x0600,0x3e00, // 106 j
+  0x6000,0x6000,0x6600,0x6c00,0x7800,0x6c00,0x6600, // 107 k
+  0x3800,0x1800,0x1800,0x1800,0x1800,0x1800,0x3c00, // 108 l
+  0x0000,0x0000,0xec00,0xfe00,0x6600,0x6600,0x6600, // 109 m
+  0x0000,0x0000,0x7c00,0x6600,0x6600,0x6600,0x6600, // 110 n
+  0x0000,0x0000,0x3c00,0x6600,0x6600,0x6600,0x3c00, // 111 o
+  0x0000,0x0000,0x7c00,0x6600,0x6600,0x7c00,0x6000, // 112 p
+  0x0000,0x0000,0x3c00,0x6600,0x6600,0x3c00,0x0600, // 113 q
+  0x0000,0x0000,0x7c00,0x6000,0x6000,0x6000,0x6000, // 114 r
+  0x0000,0x0000,0x3c00,0x6000,0x3c00,0x0600,0x7c00, // 115 s
+  0x1800,0x3000,0x7c00,0x3000,0x3000,0x3000,0x1e00, // 116 t
+  0x0000,0x0000,0x6600,0x6600,0x6600,0x6600,0x3e00, // 117 u
+  0x0000,0x0000,0x6600,0x6600,0x6600,0x3600,0x1c00, // 118 v
+  0x0000,0x0000,0x6600,0x6600,0x7e00,0x7e00,0x3600, // 119 w
+  0x0000,0x0000,0x6600,0x3600,0x1c00,0x3600,0x6600, // 120 x
+  0x0000,0x0000,0x6600,0x6600,0x6600,0x3e00,0x0600, // 121 y
+  0x0000,0x0000,0x7e00,0x0c00,0x1800,0x3000,0x7e00, // 122 z
+  0x0f00,0x1800,0x1800,0x3000,0x3000,0x1800,0x0f00, // 123 {
+  0x1800,0x1800,0x1800,0x0000,0x1800,0x1800,0x1800, // 124 |
+  0x3000,0x1800,0x1800,0x0c00,0x0c00,0x1800,0x3000, // 125 }
+  0x3600,0x6c00,0x0000,0x0000,0x0000,0x0000,0x0000, // 126 ~
+];
+
+function setPixel(img, x, y, color) {
+  if (x < 0 || x >= W || y < 0 || y >= H) return;
+  const i = (y * W + x) * 3;
+  img[i] = (color >> 16) & 0xff;
+  img[i+1] = (color >> 8) & 0xff;
+  img[i+2] = color & 0xff;
+}
+
+function drawRect(img, x, y, w, h, color) {
+  for (let dy = 0; dy < h; dy++) {
+    for (let dx = 0; dx < w; dx++) {
+      setPixel(img, x+dx, y+dy, color);
+    }
+  }
+}
+
+function drawChar(img, ch, x, y, color, scale=1) {
+  const code = ch.charCodeAt(0);
+  if (code < 32 || code > 126) return;
+  const idx = (code - 32) * 7;
+  for (let row = 0; row < 7; row++) {
+    const bits = FONT5x7[idx + row];
+    for (let col = 0; col < 5; col++) {
+      if (bits & (0x8000 >> col)) {
+        for (let sy = 0; sy < scale; sy++) {
+          for (let sx = 0; sx < scale; sx++) {
+            setPixel(img, x + col*scale + sx, y + row*scale + sy, color);
+          }
+        }
+      }
+    }
+  }
+}
+
+function drawText(img, str, x, y, color, scale=1) {
+  let cx = x;
+  for (const ch of str) {
+    if (ch === ' ') { cx += 6 * scale; continue; }
+    drawChar(img, ch, cx, y, color, scale);
+    cx += 6 * scale;
+  }
+  return cx;
+}
+
+function drawTextCentered(img, str, y, color, scale=1) {
+  const w = str.length * 6 * scale;
+  drawText(img, str, Math.floor((W - w)/2), y, color, scale);
+}
+
+function drawLine(img, x1, y1, x2, y2, color) {
+  const dx = Math.abs(x2-x1), dy = Math.abs(y2-y1);
+  const sx = x1 < x2 ? 1 : -1, sy = y1 < y2 ? 1 : -1;
+  let err = (dx > dy ? dx : -dy) / 2;
+  while (true) {
+    setPixel(img, x1, y1, color);
+    if (x1 === x2 && y1 === y2) break;
+    const e2 = err;
+    if (e2 > -dx) { err -= dy; x1 += sx; }
+    if (e2 < dy) { err += dx; y1 += sy; }
+  }
+}
+
+function drawCircle(img, cx, cy, r, color, filled=false) {
+  if (filled) {
+    for (let dy = -r; dy <= r; dy++) {
+      const dx = Math.floor(Math.sqrt(r*r - dy*dy));
+      for (let x = cx-dx; x <= cx+dx; x++) setPixel(img, x, cy+dy, color);
+    }
+  } else {
+    let x = r, y = 0, err = 0;
+    while (x >= y) {
+      setPixel(img, cx+x, cy+y, color);
+      setPixel(img, cx+y, cy+x, color);
+      setPixel(img, cx-y, cy+x, color);
+      setPixel(img, cx-x, cy+y, color);
+      setPixel(img, cx-x, cy-y, color);
+      setPixel(img, cx-y, cy-x, color);
+      setPixel(img, cx+y, cy-x, color);
+      setPixel(img, cx+x, cy-y, color);
+      y++; err += 1 + 2*y;
+      if (2*(err-x) + 1 > 0) { x--; err += 1 - 2*x; }
+    }
+  }
+}
+
+// ===== Build the image =====
+const img = Buffer.alloc(W * H * 3);
+img.fill(0);
+
+// Background
+drawRect(img, 0, 0, W, H, BG);
+
+// Title bar
+drawRect(img, 0, 0, W, 44, 0x161b22);
+drawTextCentered(img, "28 NOVEMBER 2026 - WORLD NEWS", 12, WHITE, 2);
+drawLine(img, 0, 44, W, 44, ACCENT);
+
+// World regions as horizontal bands with icons/labels
+const stories = [
+  // y, height, color, label, details[]
+  {y: 52, h: 60, color: WARN, label: "MIDDLE EAST", items: [
+    "Saudi intercepts Houthi missiles (Riyadh, Jazan refinery)",
+    "US disables ship in Gulf of Oman under Iran blockade",
+    "Kuwait summons Iran envoy over drone strike (2 Italians killed)",
+    "Mecca Pact (Turkiye, KSA, Pakistan) condemns Houthi attacks"
+  ]},
+  {y: 120, h: 60, color: WARN, label: "RUSSIA-UKRAINE WAR", items: [
+    "Massive Russian drone strikes on energy infra (9 regions)",
+    "Ukraine hits 3 Russian oil refineries (Rostov, Samara, Bashkortostan)",
+    "10+ civilians killed in Ukraine; power exports halted",
+    "War nears 5-year mark with escalating infrastructure attacks"
+  ]},
+  {y: 188, h: 60, color: ACCENT, label: "TAIWAN ELECTIONS", items: [
+    "Local elections across 22 cities/counties",
+    "KMT holds Taipei (Chiang Wan-an re-elected)",
+    "DPP gains Taichung, doubles mayoral seats to 10",
+    "Nuclear referendum passes (restart nuclear power)"
+  ]},
+  {y: 256, h: 60, color: WARN, label: "COP31 CLIMATE COLLAPSE", items: [
+    "Antalya summit ends WITHOUT agreement (1st since Copenhagen 2009)",
+    "EU & vulnerable states reject text omitting fossil fuels",
+    "1.5C threshold breached; finance targets stripped",
+    "$480M pledged for methane despite no overarching deal"
+  ]},
+  {y: 324, h: 60, color: 0xa371f7, label: "EARTHQUAKES & DISASTERS", items: [
+    "M6.7-6.8 Kamchatka, Russia (deep, no tsunami)",
+    "M5.7 Afghanistan felt across Central/South Asia",
+    "M5.2 Laos-China border; M5.2 Argentina; M5.5 NZ",
+    "US Thanksgiving storm: 400k+ power out, 2.5k flight delays"
+  ]},
+  {y: 392, h: 60, color: OK, label: "OTHER KEY EVENTS", items: [
+    "Albania: Independence Day protests clash (35 injured)",
+    "South Africa: New Johannesburg mayor (Mashaba, ANC deal)",
+    "Amazon workers strike 20+ countries on Black Friday",
+    "India $1.62B Nepal aid; Israel Netanyahu-Eisenkot unity talks",
+    "Gaza: MSF clinic hit (2 staff killed); 1.3M in tents at flood risk"
+  ]}
+];
+
+for (const s of stories) {
+  // Region color bar
+  drawRect(img, 0, s.y, 8, s.h, s.color);
+  // Panel background
+  drawRect(img, 8, s.y, W-8, s.h, PANEL);
+  // Label
+  drawText(img, s.label, 18, s.y + 6, s.color, 1);
+  // Items
+  let iy = s.y + 22;
+  for (const item of s.items) {
+    drawText(img, "\u2022 " + item, 18, iy, MUTED, 1);
+    iy += 14;
+  }
+  // Separator
+  drawLine(img, 0, s.y + s.h, W, s.y + s.h, 0x30363d);
+}
+
+// Footer
+drawRect(img, 0, H-28, W, 28, 0x161b22);
+drawTextCentered(img, "make.fun news-image-20261128  |  Source: Reuters, AFP, Al Jazeera, AP, Anadolu, CNA, EMSC, UN", H-16, MUTED, 1);
+
+// ===== PNG Encoding =====
+function u32(n) { return Buffer.from([n>>24, n>>16, n>>8, n&0xff]); }
+function u16(n) { return Buffer.from([n>>8, n&0xff]); }
+
+function crc32(buf) {
+  let crc = 0xffffffff;
+  for (const b of buf) {
+    crc ^= b;
+    for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xedb88320 * (crc & 1));
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function chunk(type, data) {
+  const len = u32(data.length);
+  const crc = crc32(Buffer.concat([Buffer.from(type), data]));
+  return Buffer.concat([len, Buffer.from(type), data, u32(crc)]);
+}
+
+// Build raw pixel data with PNG filter type 0 (none) per row
+const raw = Buffer.alloc((W * 3 + 1) * H);
+let p = 0;
+for (let y = 0; y < H; y++) {
+  raw[p++] = 0; // filter type 0
+  for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 3;
+    raw[p++] = img[i];
+    raw[p++] = img[i+1];
+    raw[p++] = img[i+2];
+  }
+}
+
+// Deflate with stored blocks (no compression) - simple but works for moderate sizes
+function deflateStored(input) {
+  const maxBlock = 65535;
+  const out = [];
+  let offset = 0;
+  while (offset < input.length) {
+    const len = Math.min(maxBlock, input.length - offset);
+    const final = (offset + len === input.length) ? 1 : 0;
+    out.push(Buffer.from([final])); // BFINAL + BTYPE=00
+    out.push(u16(len));
+    out.push(u16(~len & 0xffff));
+    out.push(input.subarray(offset, offset + len));
+    offset += len;
+  }
+  // zlib wrapper: CMF=0x78 (deflate, 32K window), FLG=0x01 (no dict, level=fastest)
+  // ADLER32 at end
+  const data = Buffer.concat(out);
+  const adler = adler32(input);
+  return Buffer.concat([Buffer.from([0x78, 0x01]), data, u32(adler)]);
+}
+
+function adler32(buf) {
+  let a = 1, b = 0;
+  for (const byte of buf) {
+    a = (a + byte) % 65521;
+    b = (b + a) % 65521;
+  }
+  return (b << 16) | a;
+}
+
+const IDAT = deflateStored(raw);
+
+const png = Buffer.concat([
+  Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]), // signature
+  chunk('IHDR', Buffer.concat([
+    u32(W), u32(H), Buffer.from([8, 2, 0, 0, 0]) // 8-bit, RGB, no compression/filter/interlace
+  ])),
+  chunk('IDAT', IDAT),
+  chunk('IEND', Buffer.alloc(0))
+]);
+
+process.stdout.write(png);
